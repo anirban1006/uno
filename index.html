@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uno Game with Sound</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --red: #ff5555;
+            --yellow: #ffaa00;
+            --green: #55aa55;
+            --blue: #5555ff;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+            --card-width: clamp(70px, 16vmin, 100px);
+            --card-height: calc(var(--card-width) * 1.5);
+        }
+
+        html {
+            font-size: clamp(14px, 2vw, 16px);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Montserrat', 'Arial Black', sans-serif;
+            background-color: var(--dark);
+            color: var(--light);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+            user-select: none; /* Prevents text selection cursor */
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(circle at top left, hsla(211, 51%, 25%, 0.9), transparent 60%),
+                        radial-gradient(circle at bottom right, hsla(359, 100%, 60%, 0.7), transparent 70%);
+            z-index: -1;
+            animation: moveGradient 25s ease-in-out infinite;
+            transform: scale(1.2);
+        }
+
+        @keyframes moveGradient {
+            0% { background-position: 0% 0%; }
+            50% { background-position: 100% 100%; }
+            100% { background-position: 0% 0%; }
+        }
+
+        .page-container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-sizing: border-box;
+            width: 100%;
+        }
+
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.5); 
+            display: flex; justify-content: center;
+            align-items: center; z-index: 100; padding: 1rem; box-sizing: border-box;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; backdrop-filter: blur(0px); }
+            to { opacity: 1; backdrop-filter: blur(8px); }
+        }
+
+        .mode-selection, .popup, .color-choice-modal {
+            background: rgba(44, 62, 80, 0.85); 
+            padding: 2rem; border-radius: 15px; text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); 
+            width: 100%; max-width: 400px;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+            @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .mode-selection h1 { font-size: clamp(2.8rem, 10vw, 3.5rem); font-weight: 900; margin-bottom: 1rem; color: var(--red); text-transform: uppercase; text-shadow: 0 0 10px var(--red), 0 0 20px rgba(0,0,0,0.7); }
+        .mode-selection h2, .mode-selection h3 { font-size: clamp(1.2rem, 5vw, 1.5rem); margin-bottom: 1.5rem; color: var(--light); text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+
+        .back-btn, .house-rule-btn, .uno-button, .caught-button, .popup-button, .draw-stack-btn, .mode-btn, .play-card-button, .pass-button {
+            color: white; border: none; padding: 1rem 1.5rem; margin: 0.5rem; border-radius: 8px; font-size: 1.1rem; font-family: 'Montserrat', sans-serif; font-weight: 700; cursor: pointer; 
+            transition: all 0.2s ease-out;
+            text-shadow: 0 -1px 1px rgba(0,0,0,0.5);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.2);
+        }
+        .back-btn:hover, .house-rule-btn:hover, .uno-button:hover, .caught-button:hover, .popup-button:hover, .draw-stack-btn:hover, .mode-btn:hover, .play-card-button:hover, .pass-button:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.2);
+        }
+            .back-btn:active, .house-rule-btn:active, .uno-button:active, .caught-button:active, .popup-button:active, .draw-stack-btn:active, .mode-btn:active, .play-card-button:active, .pass-button:active {
+            transform: translateY(1px) scale(1);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.2);
+        }
+
+        .mode-btn, .uno-button, .draw-stack-btn, .play-card-button { background: linear-gradient(145deg, var(--red), #c44); }
+        .back-btn, .house-rule-btn, .caught-button, .popup-button, .pass-button { background: linear-gradient(145deg, #8e9eab, #7f8c8d); }
+        .uno-button:disabled, .caught-button:disabled { background: #6b7879; cursor: not-allowed; transform: none; opacity: 0.7; box-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+
+        .game-container { display: none; flex-direction: column; width: 100%; min-height: 100vh; box-sizing: border-box; }
+        .top-zone, .middle-zone, .bottom-zone { display: flex; justify-content: center; align-items: center; width: 100%; padding: 1rem; box-sizing: border-box; }
+        .middle-zone { flex: 1; }
+        .bottom-zone { flex-direction: column; }
+
+        .game-header { width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.2); z-index: 10; padding: 0.5rem 1rem; box-sizing: border-box; }
+        .game-header h1 { font-size: clamp(1.5rem, 6vw, 2.5rem); margin: 0; font-weight: 900; color: var(--light); text-shadow: 0 0 5px var(--red), 0 0 10px var(--red); }
+        .header-buttons button { font-size: clamp(0.7rem, 2.5vw, 0.9rem); padding: 0.6rem 1rem; }
+
+        .action-buttons { display: flex; gap: 1rem; }
+        .game-status { font-size: 1.1rem; color: var(--light); font-weight: 700; text-align: center; text-shadow: 0 2px 4px #000; }
+        .opponent-hands { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; width: 100%; }
+        .opponent-hand { display: flex; flex-direction: column; align-items: center; padding: 0.5rem; border-radius: 10px; transition: all 0.3s; }
+        .opponent-hand.active-turn { background-color: rgba(236, 240, 241, 0.1); box-shadow: 0 0 15px rgba(236, 240, 241, 0.5), 0 0 25px rgba(255, 170, 0, 0.3); transform: scale(1.05); }
+        .opponent-hand-label { font-size: 0.9rem; margin-bottom: 0.5rem; text-shadow: 0 1px 2px #000; }
+        .opponent-card-stack { display: flex; align-items: center; }
+        .opponent-card { width: 30px; height: 45px; background: var(--dark); border: 2px solid #000; border-radius: 4px; position: relative; margin-left: -18px; box-shadow: 1px 1px 3px rgba(0,0,0,0.5); }
+        .opponent-card:first-child { margin-left: 0; }
+        .opponent-card-count { font-size: 1.1rem; margin-left: 0.75rem; font-weight: 900; }
+
+        .game-area { display: flex; flex-direction: row; align-items: center; gap: 2rem; width: 100%; justify-content: center; position: relative; }
+        .draw-stack-indicator { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: rgba(0, 0, 0, 0.7); color: var(--red); font-size: 3rem; font-weight: 900; padding: 1rem 2rem; border-radius: 50%; border: 4px solid var(--red); z-index: 5; text-shadow: 0 0 10px var(--red), 0 0 20px var(--red); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 85, 85, 0.7); } 70% { box-shadow: 0 0 0 20px rgba(255, 85, 85, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 85, 85, 0); } }
+        .discard-pile { position: relative; width: var(--card-width); height: var(--card-height); }
+        .card.landed { animation: landAnimation 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes landAnimation { from { transform: translateY(-100px) rotate(-15deg) scale(1.2); opacity: 0; } to { transform: translateY(0) rotate(0) scale(1); opacity: 1; } }
+
+        .card { width: var(--card-width); height: var(--card-height); border-radius: 10px; display: flex; justify-content: center; align-items: center; position: absolute; font-weight: 900; color: white; background: #000; cursor: pointer; transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.3s; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4), inset 0 -2px 3px rgba(0,0,0,0.2); overflow: hidden; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1); }
+        .card::after { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: linear-gradient(to bottom, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 10%, rgba(0,0,0,0) 90%, rgba(0,0,0,0.2) 100%); z-index: 2; pointer-events: none; }
+        .player-hand .card { position: relative; }
+        .player-hand .card.unplayable { opacity: 0.5; pointer-events: none; filter: grayscale(50%); }
+        .player-hand .card:hover { transform: translateY(-20px) scale(1.1) rotateZ(3deg); box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5); z-index: 100; }
+        .card::before, .card::after { position: absolute; font-size: clamp(0.8rem, 3vmin, 1.2rem); font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.4); }
+        .card::before { content: attr(data-value); top: 8px; left: 8px; }
+        .card::after { content: attr(data-value); bottom: 8px; right: 8px; transform: rotate(180deg); }
+        .card-inner-oval { width: 120%; height: 75%; background: white; position: absolute; transform: rotate(-45deg); border-radius: 50%; display: flex; justify-content: center; align-items: center; }
+        .card-main-value { font-size: clamp(2.5rem, 8vmin, 3.5rem); transform: rotate(45deg); -webkit-text-stroke: 2px #000; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        .red .card-main-value { color: var(--red); } .yellow .card-main-value { color: var(--yellow); }
+        .green .card-main-value { color: var(--green); } .blue .card-main-value { color: var(--blue); }
+        .red { background-color: var(--red); } .blue { background-color: var(--blue); }
+        .green { background-color: var(--green); } .yellow { background-color: var(--yellow); }
+        .wild { background: conic-gradient(from 0.25turn at 50% 50%, var(--blue), var(--green), var(--yellow), var(--red), var(--blue)); }
+        .wild .card-main-value { background-image: url('data:image/svg+xml;utf8,<svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"><path d="M30,0 C46.56,0 60,13.44 60,30 C60,46.56 46.56,60 30,60 C13.44,60 0,46.56 0,30 C0,13.44 13.44,0 30,0 Z M30,5 C16.215,5 5,16.215 5,30 C5,43.785 16.215,55 30,55 C43.785,55 55,43.785 55,30 C55,16.215 43.785,5 30,5 Z" fill="white"/></svg>'); background-size: contain; background-repeat: no-repeat; background-position: center; width: 80%; height: 80%; color: transparent; }
+
+        .player-hand { display: flex; width: 100%; gap: 10px; padding: 10px; box-sizing: border-box; min-height: calc(var(--card-height) + 20px); border-radius: 10px; transition: all 0.3s; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; justify-content: flex-start; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--red) var(--dark); }
+        .player-hand::-webkit-scrollbar { height: 8px; } .player-hand::-webkit-scrollbar-track { background: var(--dark); } .player-hand::-webkit-scrollbar-thumb { background-color: var(--red); border-radius: 6px; }
+        .player-hand.active-turn { background-color: rgba(236, 240, 241, 0.1); box-shadow: 0 0 20px 5px rgba(255, 255, 255, 0.3), 0 0 30px 10px rgba(255, 170, 0, 0.2); }
+
+        .draw-pile { width: var(--card-width); height: var(--card-height); position: relative; cursor: pointer; transition: transform 0.2s, opacity 0.3s ease; flex-shrink: 0; }
+        .draw-pile:hover { transform: scale(1.05); } .draw-pile:active { transform: scale(1.02); }
+        .card-back { position: absolute; width: 100%; height: 100%; background-color: #000; border-radius: 10px; display: flex; justify-content: center; align-items: center; box-shadow: 0 4px 8px rgba(0,0,0,0.4); border: 4px solid white; }
+        .card-back span { font-size: clamp(1.8rem, 6vmin, 2.5rem); font-weight: 900; color: var(--red); transform: skew(-10deg); text-shadow: 2px 2px #000, 0 0 10px var(--red); }
+        .draw-pile .card-back:nth-child(2) { transform: translate(4px, 4px); z-index: -1; filter: brightness(0.8); }
+        .draw-pile .card-back:nth-child(3) { transform: translate(8px, 8px); z-index: -2; filter: brightness(0.6); }
+
+        .current-color { font-size: 1.1rem; font-weight: 700; }
+        .color-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin-top: 1.5rem; }
+        .color-btn { width: 60px; height: 60px; border: 4px solid white; border-radius: 50%; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        .color-btn:hover { transform: scale(1.1); box-shadow: 0 0 15px currentColor; }
+        .color-btn.red { background-color: var(--red); color: var(--red); } .color-btn.blue { background-color: var(--blue); color: var(--blue); }
+        .color-btn.green { background-color: var(--green); color: var(--green); } .color-btn.yellow { background-color: var(--yellow); color: var(--yellow); }
+
+        .disabled-area { pointer-events: none; opacity: 0.6; }
+
+        /* --- Popup Styles --- */
+        .popup {
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .popup-icon {
+            font-size: 3rem;
+            line-height: 1;
+            margin-bottom: 0.5rem;
+            animation: bounceIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            60% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+        .popup-title {
+            font-size: 1.5rem;
+            font-weight: 900;
+            margin: 0;
+            color: var(--light);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .popup-message {
+            font-size: 1rem;
+            margin: 0 0 1rem 0;
+            color: rgba(236, 241, 242, 0.8);
+            max-width: 90%;
+        }
+        #popupButtons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+
+        /* --- Confetti Styles --- */
+        #celebrationContainer {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 9999;
+            pointer-events: none;
+            overflow: hidden;
+            display: none;
+        }
+        .confetti {
+            position: absolute;
+            top: -20px;
+            width: 10px;
+            height: 10px;
+            opacity: 0.9;
+            animation: confetti-fall linear infinite;
+        }
+        @keyframes confetti-fall {
+            to {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        /* --- Media Queries for Responsiveness --- */
+        @media (min-width: 640px) {
+            .player-hand { flex-wrap: wrap; justify-content: center; overflow-x: hidden; max-width: 90vw; }
+            .color-btn { width: 80px; height: 80px; }
+            .color-choice-modal h2 { font-size: 1.8rem; }
+        }
+        @media (min-width: 1024px) {
+            :root { --card-width: clamp(100px, 12vmin, 110px); }
+            .player-hand { max-width: 80vw; }
+        }
+    </style>
+</head>
+<body>
+    <audio id="drawSound" src="draw.mp3"></audio>
+    <audio id="playSound" src="draw.mp3"></audio>
+    <audio id="invalidSound" src="invalid.mp3"></audio>
+    <audio id="unoCallSound" src="uno_call.mp3"></audio>
+    <audio id="caughtSound" src="caught.mp3"></audio>
+    <audio id="winSound" src="win.mp3"></audio>
+    <audio id="wildSound" src="wild.mp3"></audio>
+    <audio id="shuffleSound" src="shuffle.mp3"></audio>
+    <audio id="buttonClickSound" src="button_click.mp3"></audio>
+
+    <div id="celebrationContainer"></div>
+    <div class="page-container">
+        <div class="overlay" id="difficultyOverlay">
+            <div class="mode-selection">
+                <h1>UNO</h1>
+                <h2>Select Difficulty</h2>
+                <button class="mode-btn" data-difficulty="easy">Easy</button>
+                <button class="mode-btn" data-difficulty="medium">Medium</button>
+                <button class="mode-btn" data-difficulty="hard">Hard</button>
+            </div>
+        </div>
+
+        <div class="overlay" id="modeOverlay" style="display: none;">
+            <div class="mode-selection">
+                <h1>UNO</h1>
+                <h2 id="playerCountTitle"></h2>
+                <h3>Select Number of Players</h3>
+                <button class="mode-btn" data-players="2">2 Players</button>
+                <button class="mode-btn" data-players="3">3 Players</button>
+                <button class="mode-btn" data-players="4">4 Players</button>
+                <button class="back-btn" id="backToDifficultyBtn" style="margin-top: 1rem;">Back</button>
+            </div>
+        </div>
+
+        <div class="game-container" id="gameContainer">
+            <div class="game-header">
+                <button class="back-btn" id="backToMenuBtn">Back to Menu</button>
+                <h1>UNO</h1>
+                <div class="header-buttons">
+                    <button class="back-btn" id="pauseButton">Pause</button>
+                    <button class="back-btn" id="restartButton">Restart</button>
+                    <button class="house-rule-btn" id="rulesButton">Rules</button>
+                </div>
+            </div>
+            <div class="top-zone">
+                <div class="opponent-hands" id="opponentHands"></div>
+            </div>
+            <div class="middle-zone">
+                <div class="game-area" id="gameArea">
+                    <div class="discard-pile" id="discardPile"></div>
+                    <div class="draw-pile" id="drawPile">
+                        <div class="card-back"><span>UNO</span></div>
+                        <div class="card-back"></div>
+                        <div class="card-back"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="bottom-zone">
+                <div class="player-hand" id="playerHand"></div>
+                <div class="control-panel">
+                    <div class="game-status" id="gameStatus"></div>
+                    <div class="current-color" id="currentColor"></div>
+                    <div class="action-buttons" id="actionButtons" style="display: none;">
+                         </div>
+                    <div class="main-buttons">
+                        <button class="uno-button" id="unoButton">Call UNO!</button>
+                        <button class="caught-button" id="caughtButton">Caught!</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="overlay" id="gamePopupOverlay" style="display: none;">
+            <div class="popup" id="gamePopup">
+                <div class="popup-icon" id="popupIcon"></div>
+                <h2 class="popup-title" id="popupTitle"></h2>
+                <p class="popup-message" id="popupMessage"></p>
+                <div id="popupButtons">
+                    <button class="popup-button" id="popupDefaultBtn">OK</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="overlay" id="colorChoiceOverlay" style="display: none;">
+            <div class="color-choice-modal">
+                <h2>Choose a Color</h2>
+                <div class="color-options">
+                    <button class="color-btn red" data-color="red"></button>
+                    <button class="color-btn blue" data-color="blue"></button>
+                    <button class="color-btn green" data-color="green"></button>
+                    <button class="color-btn yellow" data-color="yellow"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+
+  
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const difficultyOverlay = document.getElementById('difficultyOverlay');
+            const modeOverlay = document.getElementById('modeOverlay');
+            const gameContainer = document.getElementById('gameContainer');
+            const backToDifficultyBtn = document.getElementById('backToDifficultyBtn');
+            const playerCountTitle = document.getElementById('playerCountTitle');
+            const discardPileEl = document.getElementById('discardPile');
+            const playerHandEl = document.getElementById('playerHand');
+            const gameStatusEl = document.getElementById('gameStatus');
+            const opponentHandsEl = document.getElementById('opponentHands');
+            const currentColorEl = document.getElementById('currentColor');
+            const unoButton = document.getElementById('unoButton');
+            const caughtButton = document.getElementById('caughtButton');
+            const actionButtonsEl = document.getElementById('actionButtons');
+            const drawPileEl = document.getElementById('drawPile');
+            const gameAreaEl = document.getElementById('gameArea');
+            const gamePopupOverlay = document.getElementById('gamePopupOverlay');
+            const popupIcon = document.getElementById('popupIcon');
+            const popupTitle = document.getElementById('popupTitle');
+            const popupMessage = document.getElementById('popupMessage');
+            const popupButtonsEl = document.getElementById('popupButtons');
+            const popupDefaultBtn = document.getElementById('popupDefaultBtn');
+            const colorChoiceOverlay = document.getElementById('colorChoiceOverlay');
+            const celebrationContainer = document.getElementById('celebrationContainer');
+            const pauseButton = document.getElementById('pauseButton');
+
+            // --- Audio Elements ---
+            const drawSound = document.getElementById('drawSound');
+            const playSound = document.getElementById('playSound');
+            const invalidSound = document.getElementById('invalidSound');
+            const unoCallSound = document.getElementById('unoCallSound');
+            const caughtSound = document.getElementById('caughtSound');
+            const winSound = document.getElementById('winSound');
+            const wildSound = document.getElementById('wildSound');
+            const shuffleSound = document.getElementById('shuffleSound');
+            const buttonClickSound = document.getElementById('buttonClickSound');
+
+            // --- Game State ---
+            let gameState = {};
+
+            const COLORS = ['red', 'blue', 'green', 'yellow'];
+            const ACTIONS = ['skip', 'reverse', 'drawTwo', 'wild', 'wildDrawFour'];
+
+            // --- Sound Play Functions ---
+            function playSoundEffect(audioElement) {
+                if (audioElement) {
+                    // This allows the sound to be replayed quickly
+                    audioElement.currentTime = 0;
+                    audioElement.play().catch(error => console.error("Sound play failed:", error));
+                }
+            }
+
+            // --- Initial Setup and Event Listeners ---
+            function initialize() {
+                // Menu selection listeners
+                difficultyOverlay.addEventListener('click', (e) => {
+                    if(e.target.matches('[data-difficulty]')) {
+                        playSoundEffect(buttonClickSound);
+                        handleMenuSelection(e);
+                    }
+                });
+                modeOverlay.addEventListener('click', (e) => {
+                    if(e.target.matches('[data-players]') || e.target.matches('#backToDifficultyBtn')) {
+                        playSoundEffect(buttonClickSound);
+                        handleMenuSelection(e);
+                    }
+                });
+                
+                // In-game control listeners
+                drawPileEl.addEventListener('click', () => handleDrawCard());
+                unoButton.addEventListener('click', callUno);
+                caughtButton.addEventListener('click', catchUno);
+                colorChoiceOverlay.addEventListener('click', (e) => {
+                    if (e.target.dataset.color) {
+                        playSoundEffect(buttonClickSound);
+                        selectColor(e.target.dataset.color);
+                    }
+                });
+
+                // Header button listeners
+                document.getElementById('backToMenuBtn').addEventListener('click', goBack);
+                pauseButton.addEventListener('click', togglePause);
+                document.getElementById('restartButton').addEventListener('click', confirmRestart);
+                document.getElementById('rulesButton').addEventListener('click', generateHouseRuleLink);
+            }
+
+            // --- Game Logic ---
+
+            /**
+             * Resets the game state to its initial values.
+             */
+            function resetGameState() {
+                gameState = {
+                    players: [],
+                    currentPlayer: 0,
+                    direction: 1,
+                    drawPile: [],
+                    discardPile: [],
+                    currentColor: 'red',
+                    drawStack: 0,
+                    gameOver: false,
+                    onColorSelectedCallback: null,
+                    unoState: {}, // Tracks who has called UNO. { playerIndex: boolean }
+                    lastDrawnCardIndex: null,
+                    difficulty: 'medium',
+                    isPaused: false,
+                    playerCount: 0,
+                };
+            }
+
+            /**
+             * Creates a standard 108-card UNO deck.
+             * @returns {Array} An array of card objects.
+             */
+            function createDeck() {
+                const deck = [];
+                COLORS.forEach(color => {
+                    for (let i = 0; i < 10; i++) {
+                        deck.push({ type: 'number', color, value: i });
+                        if (i !== 0) {
+                            deck.push({ type: 'number', color, value: i });
+                        }
+                    }
+                    ['skip', 'reverse', 'drawTwo'].forEach(action => {
+                        deck.push({ type: 'action', color, value: action });
+                        deck.push({ type: 'action', color, value: action });
+                    });
+                });
+                for (let i = 0; i < 4; i++) {
+                    deck.push({ type: 'action', color: 'wild', value: 'wild' });
+                    deck.push({ type: 'action', color: 'wild', value: 'wildDrawFour' });
+                }
+                return deck;
+            }
+
+            /**
+             * Shuffles an array in place using the Fisher-Yates algorithm.
+             * @param {Array} array The array to shuffle.
+             * @returns {Array} The shuffled array.
+             */
+            function shuffle(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+
+            /**
+             * Starts the game with the selected difficulty and player count.
+             * @param {number} playerCount The number of players.
+             */
+            function startGame(playerCount) {
+                playSoundEffect(shuffleSound);
+                resetGameState();
+                gameState.playerCount = playerCount;
+
+                for (let i = 0; i < playerCount; i++) {
+                    gameState.players.push({
+                        hand: [],
+                        isBot: i !== 0,
+                        hasDrawnVoluntarily: false,
+                        hasCalledUnoEarly: false,
+                    });
+                }
+
+                let deck = shuffle(createDeck());
+                gameState.players.forEach(p => { p.hand = deck.splice(0, 7); });
+                gameState.drawPile = deck;
+
+                let firstCard = gameState.drawPile.pop();
+                while (firstCard.value === 'wildDrawFour') {
+                    gameState.drawPile.push(firstCard);
+                    shuffle(gameState.drawPile);
+                    firstCard = gameState.drawPile.pop();
+                }
+                gameState.discardPile.push(firstCard);
+                gameState.currentColor = firstCard.color === 'wild' ? COLORS[Math.floor(Math.random() * 4)] : firstCard.color;
+
+                modeOverlay.style.display = 'none';
+                gameContainer.style.display = 'flex';
+                updateUI();
+
+                setTimeout(() => {
+                    if (firstCard.type === "action") {
+                        handleActionCard(firstCard, true);
+                    } else if (gameState.players[gameState.currentPlayer].isBot) {
+                        botTurn();
+                    }
+                }, 500);
+            }
+
+            /**
+             * Handles a player drawing a card, either voluntarily or as a penalty.
+             */
+            function handleDrawCard() {
+                if (gameState.gameOver || gameState.isPaused) return;
+
+                const player = gameState.players[0];
+                if (gameState.drawStack > 0) {
+                    executeDrawStackPenalty();
+                    return;
+                }
+
+                if (player.hasDrawnVoluntarily) {
+                    showPopup("Wait!", "You've already drawn a card. Play it or pass.", '✋');
+                    playSoundEffect(invalidSound);
+                    return;
+                }
+
+                playSoundEffect(drawSound);
+                drawCards(0, 1, true);
+            }
+            
+            /**
+             * Draws a specified number of cards for a player.
+             * @param {number} playerIndex The index of the player.
+             * @param {number} count The number of cards to draw.
+             * @param {boolean} isVoluntary True if the player chose to draw.
+             */
+            function drawCards(playerIndex, count, isVoluntary = false) {
+                const player = gameState.players[playerIndex];
+                if (!player) return;
+
+                let drawnCards = [];
+                for (let i = 0; i < count; i++) {
+                    if (gameState.drawPile.length === 0) regenerateDrawPile();
+                    if (gameState.drawPile.length > 0) {
+                        const card = gameState.drawPile.pop();
+                        player.hand.push(card);
+                        drawnCards.push(card);
+                    }
+                }
+                
+                delete gameState.unoState[playerIndex];
+                player.hasCalledUnoEarly = false;
+
+                if (playerIndex === 0 && isVoluntary && drawnCards.length === 1) {
+                    player.hasDrawnVoluntarily = true;
+                    gameState.lastDrawnCardIndex = player.hand.length - 1;
+                    updateUI();
+
+                    if (canPlayCard(drawnCards[0])) {
+                        showActionButtonsForDrawnCard();
+                    } else {
+                        setTimeout(passTurn, 500);
+                    }
+                } else {
+                    updateUI();
+                }
+            }
+            
+            /**
+             * Core function for playing a card from a player's hand.
+             * @param {number} cardIndex The index of the card in the player's hand.
+             * @param {boolean} isBotPlay True if the action is initiated by a bot.
+             */
+            function playCard(cardIndex, isBotPlay = false) {
+                if (gameState.gameOver || gameState.isPaused) return;
+
+                const player = gameState.players[gameState.currentPlayer];
+                if (!player || (gameState.currentPlayer !== 0 && !isBotPlay)) return;
+
+                const card = player.hand[cardIndex];
+
+                if (!canPlayCard(card)) {
+                    if (!isBotPlay) {
+                        showPopup("Invalid Move", "You can't play that card!", '🚫');
+                        playSoundEffect(invalidSound);
+                    }
+                    return;
+                }
+                if (card.value === 'wildDrawFour' && !isBotPlay && player.hand.some(c => c.color === gameState.currentColor && c.type !== 'action')) {
+                    showPopup("Invalid Move", "You can't play a Wild Draw Four if you have a card of the matching color.", '🚫');
+                    playSoundEffect(invalidSound);
+                    return;
+                }
+
+                const executePlay = (chosenColor = null) => {
+                    const playedCard = player.hand.splice(cardIndex, 1)[0];
+                    gameState.discardPile.push(playedCard);
+                    playSoundEffect(playSound);
+                    
+                    if (chosenColor) {
+                        gameState.currentColor = chosenColor;
+                    } else if (playedCard.color !== 'wild') {
+                        gameState.currentColor = playedCard.color;
+                    }
+
+                    if (player.hand.length === 1) {
+                        if (isBotPlay) {
+                            const botSettings = getBotSettings(gameState.difficulty);
+                            gameState.unoState[gameState.currentPlayer] = (Math.random() < botSettings.callUnoChance);
+                            if (gameState.unoState[gameState.currentPlayer]) {
+                                showPopup("UNO!", `Player ${gameState.currentPlayer + 1} has one card left!`, '❗');
+                                playSoundEffect(unoCallSound);
+                            }
+                        } else {
+                            gameState.unoState[0] = player.hasCalledUnoEarly;
+                        }
+                    } else {
+                        delete gameState.unoState[gameState.currentPlayer];
+                    }
+                    player.hasCalledUnoEarly = false;
+
+                    updateUI();
+                    checkWin();
+                    if (gameState.gameOver) return;
+
+                    if (playedCard.type === 'action') {
+                        handleActionCard(playedCard);
+                    } else {
+                        nextTurn();
+                    }
+                };
+
+                if (card.color === 'wild') {
+                    playSoundEffect(wildSound);
+                    if (isBotPlay) {
+                        const botSettings = getBotSettings(gameState.difficulty);
+                        const bestColor = botSettings.strategicWild ? getBestColorForBot(player.hand) : COLORS[Math.floor(Math.random() * 4)];
+                        executePlay(bestColor);
+                    } else {
+                        promptPlayerColorChoice((chosenColor) => executePlay(chosenColor));
+                    }
+                } else {
+                    executePlay();
+                }
+            }
+
+            /**
+             * Determines if a card can be legally played on the current discard pile.
+             * @param {object} card The card to check.
+             * @returns {boolean} True if the card is playable.
+             */
+            function canPlayCard(card) {
+                const topCard = gameState.discardPile[gameState.discardPile.length - 1];
+                if (!card || !topCard) return false;
+
+                if (gameState.drawStack > 0) {
+                    return (card.value === 'drawTwo' && topCard.value === 'drawTwo') ||
+                           (card.value === 'wildDrawFour' && (topCard.value === 'drawTwo' || topCard.value === 'wildDrawFour'));
+                }
+
+                return card.color === 'wild' || card.color === gameState.currentColor || card.value === topCard.value;
+            }
+
+            /**
+             * Handles the special effects of action cards (Skip, Reverse, Draw, etc.).
+             * @param {object} card The action card that was played.
+             * @param {boolean} isStartingCard True if this is the first card of the game.
+             */
+            function handleActionCard(card, isStartingCard = false) {
+                if (gameState.gameOver || gameState.isPaused) return;
+
+                const getNextPlayer = () => (gameState.currentPlayer + gameState.direction + gameState.playerCount) % gameState.playerCount;
+
+                switch (card.value) {
+                    case 'reverse':
+                    case 'skip':
+                        gameState.currentPlayer = getNextPlayer();
+                        if (card.value === 'reverse' && gameState.playerCount > 2) {
+                            gameState.direction *= -1;
+                        }
+                        break;
+                    case 'drawTwo':
+                        gameState.drawStack += 2;
+                        break;
+                    case 'wildDrawFour':
+                        gameState.drawStack += 4;
+                        break;
+                }
+
+                if (isStartingCard) {
+                    updateUI();
+                    if (gameState.players[gameState.currentPlayer].isBot) {
+                        botTurn();
+                    }
+                } else {
+                    setTimeout(() => { if (!gameState.isPaused) nextTurn(); }, 200);
+                }
+            }
+
+            /**
+             * Advances the game to the next player's turn.
+             */
+            function nextTurn() {
+                if (gameState.gameOver || gameState.isPaused) return;
+
+                gameState.players.forEach(p => p.hasDrawnVoluntarily = false);
+                gameState.lastDrawnCardIndex = null;
+                actionButtonsEl.style.display = 'none';
+
+                gameState.currentPlayer = (gameState.currentPlayer + gameState.direction + gameState.playerCount) % gameState.playerCount;
+                updateUI();
+
+                const currentPlayer = gameState.players[gameState.currentPlayer];
+                if (!currentPlayer) return;
+
+                const mustDraw = gameState.drawStack > 0 && !currentPlayer.hand.some(canPlayCard);
+                if (mustDraw) {
+                    setTimeout(() => {
+                        if (gameState.isPaused) return;
+                        playSoundEffect(drawSound);
+                        showPopup("Penalty!", `Player ${gameState.currentPlayer + 1} draws ${gameState.drawStack} cards!`, '😥');
+                        drawCards(gameState.currentPlayer, gameState.drawStack);
+                        gameState.drawStack = 0;
+                        setTimeout(nextTurn, 1000);
+                    }, 700);
+                } else if (currentPlayer.isBot) {
+                    botTurn();
+                }
+            }
+            
+            /**
+             * Logic for the AI player's turn.
+             */
+            function botTurn() {
+                if (gameState.gameOver || gameState.isPaused) return;
+                
+                const botSettings = getBotSettings(gameState.difficulty);
+                const player = gameState.players[gameState.currentPlayer];
+
+                for (let i = 0; i < gameState.playerCount; i++) {
+                    if (i === gameState.currentPlayer) continue;
+                    const targetPlayer = gameState.players[i];
+                    if (targetPlayer.hand.length === 1 && gameState.unoState[i] === false) {
+                        if (Math.random() < botSettings.catchPlayerChance) {
+                            playSoundEffect(caughtSound);
+                            showPopup("Caught!", `Player ${gameState.currentPlayer + 1} caught Player ${i + 1}! They draw 2 cards.`, '🎣');
+                            drawCards(i, 2);
+                            gameState.unoState[i] = true;
+                            updateUI();
+                        }
+                        break;
+                    }
+                }
+
+                setTimeout(() => {
+                    if (gameState.isPaused) return;
+
+                    const cardIndex = botSettings.strategicPlay ? findBestCardForBot(player) : player.hand.findIndex(canPlayCard);
+
+                    if (cardIndex !== -1) {
+                        playCard(cardIndex, true);
+                    } else {
+                        playSoundEffect(drawSound);
+                        if (gameState.drawPile.length === 0) regenerateDrawPile();
+                        if (gameState.drawPile.length > 0) {
+                            const card = gameState.drawPile.pop();
+                            player.hand.push(card);
+                            delete gameState.unoState[gameState.currentPlayer];
+                            updateUI();
+
+                            if (canPlayCard(card)) {
+                                setTimeout(() => playCard(player.hand.length - 1, true), 500);
+                            } else {
+                                setTimeout(nextTurn, 500);
+                            }
+                        } else {
+                            nextTurn();
+                        }
+                    }
+                }, 1200);
+            }
+
+            /**
+             * Checks if any player has won the game.
+             */
+            function checkWin() {
+                const winner = gameState.players.find(p => p.hand.length === 0);
+                if (winner) {
+                    gameState.gameOver = true;
+                    const winnerIndex = gameState.players.indexOf(winner);
+
+                    if (winnerIndex === 0) {
+                        playSoundEffect(winSound);
+                        triggerWinCelebration();
+                        showEndGamePopup("Congratulations!", "You are the UNO champion!", '🏆');
+                    } else {
+                        showEndGamePopup("Game Over", `Player ${winnerIndex + 1} has won! Better luck next time.`, '😕');
+                    }
+                }
+            }
+            
+            // --- UI Update Functions ---
+            
+            function updateUI() {
+                if (!gameState.players.length) return;
+                renderDiscardPile();
+                renderPlayerHand();
+                renderOpponentHands();
+                updateGameStatusAndControls();
+                updateDrawStackIndicator();
+            }
+
+            function renderDiscardPile() {
+                discardPileEl.innerHTML = "";
+                const topCard = gameState.discardPile[gameState.discardPile.length - 1];
+                if (topCard) {
+                    const cardEl = createCardElement(topCard, true);
+                    discardPileEl.appendChild(cardEl);
+                }
+            }
+
+            function renderPlayerHand() {
+                playerHandEl.innerHTML = "";
+                const player = gameState.players[0];
+                player.hand.forEach((card, index) => {
+                    const cardEl = createCardElement(card);
+                    cardEl.addEventListener('click', () => playCard(index));
+                    playerHandEl.appendChild(cardEl);
+                });
+
+                const isMyTurn = gameState.currentPlayer === 0;
+                playerHandEl.classList.toggle('active-turn', isMyTurn && !gameState.gameOver);
+                playerHandEl.classList.toggle('disabled-area', !isMyTurn || gameState.gameOver);
+            }
+
+            function renderOpponentHands() {
+                opponentHandsEl.innerHTML = "";
+                gameState.players.forEach((player, index) => {
+                    if (index === 0) return;
+
+                    const opponentHandDiv = document.createElement('div');
+                    opponentHandDiv.className = 'opponent-hand';
+                    opponentHandDiv.classList.toggle('active-turn', gameState.currentPlayer === index && !gameState.gameOver);
+
+                    let unoStatusText = "";
+                    if (player.hand.length === 1) {
+                        unoStatusText = gameState.unoState[index] ? "(UNO!)" : "(Vulnerable!)";
+                    }
+
+                    const cardCount = player.hand.length;
+                    let cardStackHTML = '';
+                    for (let i = 0; i < Math.min(cardCount, 5); i++) {
+                        cardStackHTML += '<div class="opponent-card"></div>';
+                    }
+
+                    opponentHandDiv.innerHTML = `
+                        <div class="opponent-hand-label">Player ${index + 1} ${unoStatusText}</div>
+                        <div class="opponent-card-stack">
+                            ${cardStackHTML}
+                            <div class="opponent-card-count">${cardCount}</div>
+                        </div>`;
+                    opponentHandsEl.appendChild(opponentHandDiv);
+                });
+            }
+
+            function updateGameStatusAndControls() {
+                const player = gameState.players[0];
+                const isMyTurn = gameState.currentPlayer === 0;
+
+                gameStatusEl.textContent = gameState.gameOver ? "Game Over" : (isMyTurn ? "Your Turn" : `Player ${gameState.currentPlayer + 1}'s Turn`);
+                currentColorEl.innerHTML = `Current Color: <span style="text-transform: uppercase; color: var(--${gameState.currentColor}); text-shadow: 0 0 5px var(--${gameState.currentColor});">${gameState.currentColor}</span>`;
+                
+                const canCallUnoEarly = player && player.hand.length === 2 && !player.hasCalledUnoEarly;
+                const canCallUnoLate = player && player.hand.length === 1 && gameState.unoState[0] === false;
+                unoButton.disabled = !(canCallUnoEarly || canCallUnoLate);
+
+                const canCatch = gameState.players.some((p, i) => i !== 0 && p.hand.length === 1 && !gameState.unoState[i]);
+                caughtButton.disabled = !canCatch;
+                
+                const hasDrawn = player && player.hasDrawnVoluntarily;
+                drawPileEl.classList.toggle('disabled-area', !isMyTurn || gameState.gameOver || gameState.drawStack > 0 || hasDrawn);
+            }
+            
+            function updateDrawStackIndicator() {
+                let indicator = gameAreaEl.querySelector('.draw-stack-indicator');
+                actionButtonsEl.innerHTML = '';
+
+                if (gameState.drawStack > 0) {
+                    if (!indicator) {
+                        indicator = document.createElement('div');
+                        indicator.className = 'draw-stack-indicator';
+                        gameAreaEl.appendChild(indicator);
+                    }
+                    indicator.textContent = `+${gameState.drawStack}`;
+                    
+                    if (gameState.currentPlayer === 0) {
+                        const drawBtn = document.createElement('button');
+                        drawBtn.className = 'draw-stack-btn';
+                        drawBtn.textContent = `Draw ${gameState.drawStack} Cards`;
+                        drawBtn.addEventListener('click', executeDrawStackPenalty);
+                        actionButtonsEl.appendChild(drawBtn);
+                        actionButtonsEl.style.display = 'flex';
+                    }
+                } else {
+                    if (indicator) indicator.remove();
+                    if (!gameState.players[0]?.hasDrawnVoluntarily) {
+                         actionButtonsEl.style.display = 'none';
+                    }
+                }
+            }
+            
+            function createCardElement(card, isLanded = false) {
+                let displayValue;
+                switch (card.value) {
+                    case 'skip': displayValue = '🚫'; break;
+                    case 'reverse': displayValue = '🔄'; break;
+                    case 'drawTwo': displayValue = '+2'; break;
+                    case 'wild': displayValue = 'W'; break;
+                    case 'wildDrawFour': displayValue = '+4'; break;
+                    default: displayValue = card.value;
+                }
+
+                const cardDiv = document.createElement('div');
+                cardDiv.className = `card ${card.color}`;
+                if (isLanded) cardDiv.classList.add('landed');
+                if (gameState.currentPlayer === 0 && !canPlayCard(card)) {
+                    cardDiv.classList.add('unplayable');
+                }
+                cardDiv.dataset.value = displayValue;
+
+                cardDiv.innerHTML = `
+                    <div class="card-inner-oval">
+                        <span class="card-main-value">${displayValue}</span>
+                    </div>`;
+                return cardDiv;
+            }
+
+            function regenerateDrawPile() {
+                if (gameState.discardPile.length <= 1) return;
+                playSoundEffect(shuffleSound);
+                const topCard = gameState.discardPile.pop();
+                gameState.drawPile = shuffle(gameState.discardPile);
+                gameState.discardPile = [topCard];
+            }
+
+            function promptPlayerColorChoice(callback) {
+                gameState.onColorSelectedCallback = callback;
+                colorChoiceOverlay.style.display = 'flex';
+            }
+
+            function selectColor(color) {
+                if (COLORS.includes(color)) {
+                    colorChoiceOverlay.style.display = 'none';
+                    if (gameState.onColorSelectedCallback) {
+                        gameState.onColorSelectedCallback(color);
+                        gameState.onColorSelectedCallback = null;
+                    }
+                }
+            }
+            
+            function executeDrawStackPenalty() {
+                if (gameState.isPaused) return;
+                playSoundEffect(drawSound);
+                drawCards(0, gameState.drawStack);
+                gameState.drawStack = 0;
+                actionButtonsEl.style.display = 'none';
+                setTimeout(nextTurn, 500);
+            }
+            
+            function showPopup(title, message, icon = ℹ️) {
+                popupTitle.textContent = title;
+                popupMessage.textContent = message;
+                popupIcon.textContent = icon;
+
+                popupButtonsEl.innerHTML = '';
+                const okButton = document.createElement('button');
+                okButton.className = 'popup-button';
+                okButton.textContent = 'OK';
+                okButton.onclick = hidePopup;
+                popupButtonsEl.appendChild(okButton);
+
+                gamePopupOverlay.style.display = 'flex';
+            }
+
+            function hidePopup() {
+                gamePopupOverlay.style.display = 'none';
+                if (celebrationContainer.style.display === 'block') {
+                    celebrationContainer.style.display = 'none';
+                }
+            }
+
+            function showEndGamePopup(title, message, icon) {
+                showPopup(title, message, icon);
+
+                popupButtonsEl.innerHTML = '';
+                const playAgainBtn = document.createElement('button');
+                playAgainBtn.className = 'popup-button';
+                playAgainBtn.textContent = 'Play Again';
+                playAgainBtn.onclick = playAgain;
+                
+                const menuBtn = document.createElement('button');
+                menuBtn.className = 'popup-button back-btn';
+                menuBtn.textContent = 'Back to Menu';
+                menuBtn.onclick = goBack;
+
+                popupButtonsEl.appendChild(playAgainBtn);
+                popupButtonsEl.appendChild(menuBtn);
+            }
+
+            function showActionButtonsForDrawnCard() {
+                actionButtonsEl.innerHTML = '';
+                
+                const playBtn = document.createElement('button');
+                playBtn.className = 'play-card-button';
+                playBtn.textContent = 'Play Drawn Card';
+                playBtn.addEventListener('click', playDrawnCard);
+
+                const passBtn = document.createElement('button');
+                passBtn.className = 'pass-button';
+                passBtn.textContent = 'Pass';
+                passBtn.addEventListener('click', passTurn);
+
+                actionButtonsEl.appendChild(playBtn);
+                actionButtonsEl.appendChild(passBtn);
+                actionButtonsEl.style.display = 'flex';
+            }
+
+            function handleMenuSelection(e) {
+                if (e.target.matches('[data-difficulty]')) {
+                    gameState.difficulty = e.target.dataset.difficulty;
+                    difficultyOverlay.style.display = 'none';
+                    playerCountTitle.textContent = `Difficulty: ${gameState.difficulty.charAt(0).toUpperCase() + gameState.difficulty.slice(1)}`;
+                    modeOverlay.style.display = 'flex';
+                } else if (e.target.matches('[data-players]')) {
+                    startGame(parseInt(e.target.dataset.players, 10));
+                } else if(e.target.matches('#backToDifficultyBtn')) {
+                    showDifficultySelection();
+                }
+            }
+
+            function showDifficultySelection() {
+                modeOverlay.style.display = 'none';
+                difficultyOverlay.style.display = 'flex';
+            }
+
+            function callUno() {
+                if (gameState.isPaused) return;
+                playSoundEffect(unoCallSound);
+                const player = gameState.players[0];
+                if (!player) return;
+
+                if (player.hand.length === 2 && !player.hasCalledUnoEarly) {
+                    player.hasCalledUnoEarly = true;
+                    showPopup("UNO!", "You've pre-called it and are safe for your next play.", '✅');
+                    updateUI();
+                } else if (player.hand.length === 1 && gameState.unoState[0] === false) {
+                    gameState.unoState[0] = true;
+                    showPopup("UNO!", "Phew, that was close! You're safe now.", '🎉');
+                    updateUI();
+                }
+            }
+
+            function catchUno() {
+                if (gameState.isPaused) return;
+                const caughtPlayerIndex = gameState.players.findIndex((p, i) => i !== 0 && p.hand.length === 1 && !gameState.unoState[i]);
+
+                if (caughtPlayerIndex !== -1) {
+                    playSoundEffect(caughtSound);
+                    showPopup("Gotcha!", `Player ${caughtPlayerIndex + 1} forgot to call UNO! They draw 2 cards.`, '🎣');
+                    drawCards(caughtPlayerIndex, 2);
+                    gameState.unoState[caughtPlayerIndex] = true; 
+                    updateUI();
+                } else {
+                    showPopup("All Clear", "No one to catch right now.", '👍');
+                }
+            }
+
+            function playDrawnCard() {
+                if (gameState.gameOver || gameState.isPaused || gameState.lastDrawnCardIndex === null) return;
+                actionButtonsEl.style.display = 'none';
+                playCard(gameState.lastDrawnCardIndex);
+            }
+
+            function passTurn() {
+                if (gameState.gameOver || gameState.isPaused) return;
+                actionButtonsEl.style.display = 'none';
+                nextTurn();
+            }
+
+            function goBack() {
+                playSoundEffect(buttonClickSound);
+                if (confirm("Are you sure you want to quit and go back to the menu?")) {
+                    location.reload();
+                }
+            }
+
+            function togglePause() {
+                playSoundEffect(buttonClickSound);
+                if (gameState.gameOver) return;
+                gameState.isPaused = !gameState.isPaused;
+
+                if (gameState.isPaused) {
+                    pauseButton.textContent = 'Resume';
+                    showPopup('Paused', 'The game is paused. Press Resume to continue.', '⏸️');
+                    const resumeBtn = popupButtonsEl.querySelector('.popup-button');
+                    if(resumeBtn) {
+                        resumeBtn.textContent = 'Resume';
+                        resumeBtn.onclick = togglePause;
+                    }
+                } else {
+                    pauseButton.textContent = 'Pause';
+                    hidePopup();
+                    if (gameState.players[gameState.currentPlayer]?.isBot) {
+                        botTurn();
+                    }
+                }
+            }
+
+            function confirmRestart() {
+                playSoundEffect(buttonClickSound);
+                if (confirm("Are you sure you want to restart the current game?")) {
+                    startGame(gameState.playerCount);
+                }
+            }
+
+            function playAgain() {
+                playSoundEffect(buttonClickSound);
+                hidePopup();
+                setTimeout(() => {
+                    startGame(gameState.playerCount);
+                }, 300);
+            }
+            
+            function generateHouseRuleLink() {
+                playSoundEffect(buttonClickSound);
+                showPopup("House Rules", "Stacking: +2 on +2, and +4 on +2/+4 is allowed. UNO Call: You must call UNO before playing your second-to-last card. If caught, you draw 2 cards!", '📜');
+            }
+
+            // --- AI Strategy ---
+            
+            function getBotSettings(difficulty) {
+                switch (difficulty) {
+                    case 'easy': return { callUnoChance: 0.2, catchPlayerChance: 0.15, strategicWild: false, strategicPlay: false };
+                    case 'hard': return { callUnoChance: 0.85, catchPlayerChance: 0.75, strategicWild: true, strategicPlay: true };
+                    case 'medium':
+                    default: return { callUnoChance: 0.5, catchPlayerChance: 0.4, strategicWild: true, strategicPlay: false };
+                }
+            }
+
+            function getBestColorForBot(hand) {
+                const colorCounts = hand.reduce((acc, card) => {
+                    if (card.color !== 'wild') {
+                        acc[card.color] = (acc[card.color] || 0) + 1;
+                    }
+                    return acc;
+                }, {});
+                
+                if (Object.keys(colorCounts).length === 0) return COLORS[Math.floor(Math.random() * 4)];
+                
+                return Object.keys(colorCounts).reduce((a, b) => colorCounts[a] > colorCounts[b] ? a : b);
+            }
+
+            function findBestCardForBot(player) {
+                const playable = player.hand.map((card, index) => ({ card, index })).filter(item => canPlayCard(item.card));
+                if (playable.length === 0) return -1;
+                
+                const actionPriority = ['wildDrawFour', 'drawTwo', 'reverse', 'skip'];
+                for (const type of actionPriority) {
+                    const found = playable.find(p => p.card.value === type);
+                    if (found) return found.index;
+                }
+                
+                const wild = playable.find(p => p.card.value === 'wild');
+                if (wild) return wild.index;
+                
+                const numberCard = playable.find(p => p.card.type === 'number');
+                if (numberCard) return numberCard.index;
+
+                return playable[0].index;
+            }
+
+            // --- Visual Effects ---
+
+            function triggerWinCelebration() {
+                celebrationContainer.innerHTML = '';
+                celebrationContainer.style.display = 'block';
+                const confettiCount = 150;
+                const confettiColors = ['var(--red)', 'var(--yellow)', 'var(--green)', 'var(--blue)', 'var(--light)'];
+
+                for (let i = 0; i < confettiCount; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.classList.add('confetti');
+                    confetti.style.left = `${Math.random() * 100}vw`;
+                    confetti.style.animationDuration = `${Math.random() * 3 + 2}s`;
+                    confetti.style.animationDelay = `${Math.random() * 2}s`;
+                    confetti.style.backgroundColor = confettiColors[Math.floor(Math.random() * confettiColors.length)];
+                    confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+                    const size = `${Math.random() * 8 + 6}px`;
+                    confetti.style.width = size;
+                    confetti.style.height = size;
+                    celebrationContainer.appendChild(confetti);
+                }
+            }
+
+            // --- Start the application ---
+            initialize();
+        });
+    </script>
+</body>
+</html>
